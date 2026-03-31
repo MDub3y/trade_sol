@@ -4,14 +4,22 @@
   "type": "module",
   "private": true,
   "devDependencies": {
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "@types/pg": "^8.20.0"
   },
   "peerDependencies": {
     "typescript": "^5"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "^7.6.0",
+    "@prisma/client": "^7.6.0",
     "@solana/web3.js": "^1.98.4",
     "@telegraf/types": "^9.2.1",
+    "crypto": "^1.0.1",
+    "dotenv": "^17.3.1",
+    "ioredis": "^5.10.1",
+    "pg": "^8.20.0",
+    "prisma": "^7.6.0",
     "telegraf": "^4.16.3"
   }
 }

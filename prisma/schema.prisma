@@ -1,0 +1,28 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id              String   @id 
+  publicKey       String   @unique
+  encryptedSecret String
+  iv              String
+  tag             String
+  createdAt       DateTime @default(now())
+  transactions    Transaction[]
+}
+
+model Transaction {
+  id        String   @id @default(uuid())
+  userId    String
+  signature String
+  amount    Float
+  to        String
+  status    String   
+  user      User     @relation(fields: [userId], references: [id])
+}

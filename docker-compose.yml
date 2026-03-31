@@ -1,0 +1,19 @@
+version: '3.8'
+services:
+  bot_db:
+    image: postgres:15
+    container_name: bot_db
+    restart: always
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: solxtrade
+    ports:
+      - "5432:5432"
+
+  bot_queue:
+    image: redis:7
+    container_name: bot_queue
+    restart: always
+    ports:
+      - "6379:6379"
