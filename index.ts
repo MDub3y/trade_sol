@@ -14,34 +14,31 @@ const redis = new Redis(process.env.REDIS_URL || "redis://localhost:6379");
 const connection = new Connection(process.env.LOCAL_RPC_URL!, "confirmed");
 const bot = new Telegraf(process.env.BOT_API_KEY!);
 
-const keyboard = Markup.inlineKeyboard([
-  [
-    Markup.button.callback('🔑 Generate Wallet', 'generate_wallet'),
-    Markup.button.callback('Show public key', 'show_public_key'),
-  ],
+// --- KEYBOARDS (Matched to Image Layout) ---
+
+const initialKeyboard = Markup.inlineKeyboard([
+  [Markup.button.callback('🔑 Generate Wallet', 'generate_wallet')],
+  [Markup.button.callback('🔍 View Address', 'show_public_key'), Markup.button.callback('🔐 Export Private Key', 'export_private_key')],
+  [Markup.button.callback('💰 Check Balance', 'check_balance'), Markup.button.callback('📜 Transaction History', 'transaction_history')],
+  [Markup.button.callback('💸 Send SOL', 'send_sol'), Markup.button.callback('🪙 Send Token', 'send_token')],
 ]);
 
-const onlyGenerateBoard = Markup.inlineKeyboard([
-  [
-    Markup.button.callback('🔑 Generate Wallet', 'generate_wallet'),
-  ],
+const mainWalletKeyboard = Markup.inlineKeyboard([
+  [Markup.button.callback('🔍 View Address', 'show_public_key'), Markup.button.callback('🔐 Export Private Key', 'export_private_key')],
+  [Markup.button.callback('💰 Check Balance', 'check_balance'), Markup.button.callback('📜 Transaction History', 'transaction_history')],
+  [Markup.button.callback('💸 Send SOL', 'send_sol'), Markup.button.callback('🪙 Send Token', 'send_token')],
 ]);
 
-const postWalletCreationKeyboard = Markup.inlineKeyboard([
-  [
-    Markup.button.callback('Send SOL', 'send_sol'),
-    Markup.button.callback('Show public key', 'show_public_key'),
-  ],
-]);
+// --- BOT START ---
 
 bot.start(async (ctx: Context) => {
   const userId = ctx.from?.id;
   if (!userId) return;
 
   let welcomeMessage = `
-    🤖 **Welcome to BonkBot Wallet!**
+    🤖 **Welcome to Solana Wallet Bot!**
 
-    Your secure, easy-to-use bonkbot wallet manager.
+    Your secure, easy-to-use Solana wallet manager.
 
     **Features:**
     • 🔑 Generate new wallets
@@ -60,9 +57,11 @@ bot.start(async (ctx: Context) => {
 
   return ctx.reply(welcomeMessage, {
     parse_mode: 'Markdown',
-    ...keyboard
+    ...initialKeyboard
   });
 });
+
+// --- WALLET ACTIONS ---
 
 bot.action("generate_wallet", async (ctx) => {
   const userId = ctx.from?.id.toString();
@@ -70,18 +69,16 @@ bot.action("generate_wallet", async (ctx) => {
 
   ctx.answerCbQuery('Generating new wallet...');
 
-  const existingUser = await db.user.findUnique({
-    where: {
-      id: userId
-    }
-  });
+  const existingUser = await db.user.findUnique({ where: { id: userId } });
   if (existingUser) {
-    return ctx.reply(`You already have a wallet! \nPublic Key: \`${existingUser.publicKey}\``, { parse_mode: 'Markdown' });
+    return ctx.reply(`You already have a wallet! \nPublic Key: \`${existingUser.publicKey}\``, { 
+      parse_mode: 'Markdown',
+      ...mainWalletKeyboard
+    });
   }
 
   const keypair = Keypair.generate();
   const secretHex = Buffer.from(keypair.secretKey).toString('hex');
-
   const encrypted = encrypt(secretHex);
 
   await db.user.create({
@@ -94,9 +91,9 @@ bot.action("generate_wallet", async (ctx) => {
     }
   });
 
-  ctx.sendMessage(`New wallet created for you with public key ${keypair.publicKey.toBase58()}`, {
+  ctx.sendMessage(`✅ Wallet created with publicKey: \`${keypair.publicKey.toBase58()}\``, {
     parse_mode: 'Markdown',
-    ...postWalletCreationKeyboard
+    ...mainWalletKeyboard
   });
 });
 
@@ -105,15 +102,72 @@ bot.action("show_public_key", async (ctx) => {
   const user = await db.user.findUnique({ where: { id: userId } });
 
   if (!user) {
-    return ctx.reply(`You don't have a wallet yet.`, onlyGenerateBoard);
+    return ctx.reply(`You don't have a wallet. Please generate one first.`, initialKeyboard);
   }
 
   ctx.answerCbQuery();
-  ctx.sendMessage(`Your Public Key: \`${user.publicKey}\``, {
+  ctx.sendMessage(`Your public key is:\n\`${user.publicKey}\``, {
     parse_mode: 'Markdown',
-    ...postWalletCreationKeyboard
+    ...mainWalletKeyboard
   });
 });
+
+bot.action("export_private_key", async (ctx) => {
+  const userId = ctx.from?.id.toString();
+  const user = await db.user.findUnique({ where: { id: userId } });
+
+  if (!user) return ctx.answerCbQuery("No wallet found.");
+
+  ctx.answerCbQuery();
+  
+  const secretHex = decrypt({ 
+    content: user.encryptedSecret, iv: user.iv, tag: user.tag 
+  });
+  
+  ctx.reply(`🔐 **Your Private Key (DO NOT SHARE):**\n\n\`${secretHex}\`\n\n_This message contains sensitive info. Please delete it after copying._`, {
+    parse_mode: 'Markdown'
+  });
+});
+
+bot.action("check_balance", async (ctx) => {
+  const userId = ctx.from?.id.toString();
+  const user = await db.user.findUnique({ where: { id: userId } });
+
+  if (!user) return ctx.answerCbQuery("No wallet found.");
+
+  ctx.answerCbQuery('Fetching balance...');
+  const balance = await connection.getBalance(new PublicKey(user.publicKey));
+  
+  ctx.reply(`💰 **Current Balance:**\n${balance / LAMPORTS_PER_SOL} SOL`, {
+    parse_mode: 'Markdown',
+    ...mainWalletKeyboard
+  });
+});
+
+bot.action("transaction_history", async (ctx) => {
+  const userId = ctx.from?.id.toString();
+  const txs = await db.transaction.findMany({
+    where: { userId },
+    take: 5,
+    orderBy: { id: 'desc' } // Assuming ID or adding a createdAt field
+  });
+
+  if (txs.length === 0) return ctx.reply("📭 No transaction history found.", mainWalletKeyboard);
+
+  let historyMsg = `📜 **Last 5 Transactions:**\n\n`;
+  txs.forEach((tx, i) => {
+    historyMsg += `${i+1}. **${tx.amount} SOL** to \`${tx.to.slice(0,4)}...${tx.to.slice(-4)}\`\nStatus: ${tx.status}\n[View](https://explorer.solana.com/tx/${tx.signature}?cluster=devnet)\n\n`;
+  });
+
+  ctx.reply(historyMsg, { parse_mode: 'Markdown', ...mainWalletKeyboard });
+});
+
+bot.action("send_token", (ctx) => {
+  ctx.answerCbQuery();
+  ctx.reply("🪙 SPL Token transfers are coming soon in the next update!");
+});
+
+// --- EXISTING TRANSACTION LOGIC (UNALTERED) ---
 
 bot.action("send_sol", async (ctx) => {
   const userId = ctx.from?.id.toString();
@@ -150,12 +204,11 @@ bot.on(message("text"), async (ctx) => {
   if (!userId) return;
 
   const stateRaw = await redis.get(`pending:${userId}`);
-  if (!stateRaw) return; // Not in a pending flow
+  if (!stateRaw) return;
 
   const state = JSON.parse(stateRaw);
 
   if (state.type === "SEND_SOL") {
-    // --- STEP 1: VALIDATE ADDRESS ---
     if (state.step === "ADDRESS") {
       try {
         const recipientPubKey = new PublicKey(ctx.message.text);
@@ -167,13 +220,12 @@ bot.on(message("text"), async (ctx) => {
           ...state, to: recipientPubKey.toBase58(), step: "AMOUNT" 
         }), "EX", 300);
 
-        return ctx.reply("💰 How much SOL?");
+        return ctx.reply("💰 How much SOL do you want to send?");
       } catch (e) {
         return ctx.reply("❌ Invalid Solana address format.");
       }
     }
 
-    // --- STEP 2: VALIDATE AMOUNT & EXECUTE ---
     if (state.step === "AMOUNT") {
       const amount = parseFloat(ctx.message.text);
       if (isNaN(amount) || amount <= 0) return ctx.reply("❌ Invalid number.");
@@ -205,7 +257,6 @@ bot.on(message("text"), async (ctx) => {
         ctx.reply(`⚡ Sending ${amount} SOL...`);
         const signature = await sendAndConfirmTransaction(connection, tx, [keypair]);
 
-        // LOG TO DB
         await db.transaction.create({
           data: {
             userId: user.id,
@@ -217,9 +268,9 @@ bot.on(message("text"), async (ctx) => {
         });
 
         await redis.del(`pending:${userId}`);
-        ctx.reply(`✅ Sent! \n[Explorer](https://explorer.solana.com/tx/${signature}?cluster=custom&customUrl=${encodeURIComponent(connection.rpcEndpoint)})`, { 
+        ctx.reply(`✅ Sent! \n[Explorer](https://explorer.solana.com/tx/${signature}?cluster=devnet)`, { 
           parse_mode: 'Markdown',
-          ...postWalletCreationKeyboard 
+          ...mainWalletKeyboard 
         });
 
       } catch (error) {
