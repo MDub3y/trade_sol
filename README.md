@@ -2,6 +2,10 @@
 
 # 
 
+https://github.com/user-attachments/assets/b5a303af-c743-4926-8ae7-b38e251b7361
+
+
+
 A Telegram bot built with **TypeScript** and **Bun** for managing Solana wallets and transactions. The bot encrypts private keys, simulates transactions, and persists user state safely.
 
 * * *
