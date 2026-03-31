@@ -1,0 +1,17 @@
+{
+  "name": "solxtrade_bot",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "@solana/web3.js": "^1.98.4",
+    "@telegraf/types": "^9.2.1",
+    "telegraf": "^4.16.3"
+  }
+}
