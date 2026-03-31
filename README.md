@@ -1,146 +1,110 @@
-# 🤖 SolXTrade Bot (Solana Telegram Wallet)
+# SolXTrade Bot (Solana Telegram Wallet)
 
-## 
+# 
 
-A production-grade Telegram Bot built with **TypeScript** and **Bun** for managing Solana assets. This bot features a non-custodial feel with enterprise-grade encryption for private key management, real-time transaction simulation, and persistent state handling.
-
-* * *
-
-## 🌟 Key Features
-
-## 
-
--   **Secure Wallet Generation:** Instant creation of Solana wallets with private keys encrypted at rest.
-    
--   **AES-256-GCM Encryption:** Industry-standard encryption using a Master Key and Initialization Vectors (IV) to ensure user funds are never stored in plain text.
-    
--   **Airtight Transactions:** \* **Validation:** Strict `isOnCurve` checks to prevent sending SOL to Program Derived Addresses (PDAs).
-    
-    -   **Simulation:** Every transaction is simulated via the Solana RPC before execution to verify success and estimate fees.
-        
--   **Persistent State Management:** Built with **Redis** to handle multi-step user flows (Address -> Amount -> Confirm) without session loss.
-    
--   **Database Persistence:** Uses **PostgreSQL** with **Prisma ORM** for reliable user and transaction logging.
-    
+A Telegram bot built with **TypeScript** and **Bun** for managing Solana wallets and transactions. The bot encrypts private keys, simulates transactions, and persists user state safely.
 
 * * *
 
-## 🛠️ Tech Stack
+## Features
 
-## 
+# 
 
--   **Runtime:** [Bun](https://bun.sh/) (High-performance TS engine)
-    
+-   **Wallet Management:** Generate Solana wallets with encrypted private keys.
+-   **AES-256-GCM Encryption:** Private keys are encrypted with a 32-byte master key and IV before storage.
+-   **Transaction Simulation:** Transactions are simulated on Solana RPC before execution to ensure success and estimate fees.
+-   **State Management:** Redis handles multi-step flows without losing session data.
+-   **Database Persistence:** PostgreSQL with Prisma ORM logs users and transactions securely.
+
+* * *
+
+## Tech Stack
+
+# 
+
+-   **Runtime:** [Bun](https://bun.sh/)
 -   **Bot Framework:** [Telegraf](https://telegraf.js.org/)
-    
--   **Blockchain:** [@solana/web3.js](https://www.google.com/search?q=https://solana-labs.github.io/solana-web3.js/)
-    
--   **ORM:** [Prisma](https://www.prisma.io/)
-    
+-   **Blockchain SDK:** [@solana/web3.js](https://solana-labs.github.io/solana-web3.js/)
+-   **ORM:** Prisma
 -   **Database:** PostgreSQL
-    
 -   **Cache/State:** Redis
-    
 -   **Infrastructure:** Docker Compose
-    
 
 * * *
 
-## 🔒 Security Architecture
+## Security Overview
 
-## 
+# 
 
-The bot follows a "Security-First" approach:
-
-1.  **Key Generation:** When a user clicks `Generate Wallet`, a `Keypair` is created in memory.
-    
-2.  **Encryption:** The `secretKey` is immediately encrypted using `aes-256-gcm` with a 32-byte `MASTER_ENCRYPTION_KEY`.
-    
-3.  **Storage:** Only the `encryptedSecret`, `iv`, and `authTag` are stored in the PostgreSQL database.
-    
-4.  **Decryption:** Keys are only decrypted in-memory during the signing phase of a simulated and validated transaction.
-    
+1.  **Key Generation:** `Keypair` is created in memory.
+2.  **Encryption:** Secret keys are encrypted using `aes-256-gcm` with a 32-byte master key.
+3.  **Storage:** Only `encryptedSecret`, `iv`, and `authTag` are stored in PostgreSQL.
+4.  **Decryption:** Keys are decrypted in memory only during transaction signing.
 
 * * *
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
 
-## 
+# 
 
--   [Bun](https://bun.sh/) installed.
-    
--   [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed.
-    
--   A Telegram Bot Token (from [@BotFather](https://t.me/botfather)).
-    
+-   [Bun](https://bun.sh/)
+-   [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+-   Telegram Bot Token (from [@BotFather](https://t.me/botfather))
 
-### 1\. Clone & Install
+### Setup
 
-## Bash
+# 
 
-    git clone https://github.com/yourusername/solxtrade-bot.git
-    cd solxtrade-bot
-    bun install
+1.  Clone and install dependencies:
 
-### 2\. Infrastructure Setup
+git clone https://github.com/yourusername/solxtrade-bot.git  
+cd solxtrade-bot  
+bun install
 
-## 
+2.  Start database and Redis containers:
 
-Spin up the database and redis containers:
+docker-compose up \-d
 
-Bash
+3.  Create a `.env` file:
 
-    docker-compose up -d
+BOT\_API\_KEY=your\_telegram\_bot\_token  
+DATABASE\_URL="postgresql://user:password@localhost:5432/solxtrade"  
+REDIS\_URL="redis://localhost:6379"  
+LOCAL\_RPC\_URL="http://127.0.0.1:8899"  
+ENCRYPTION\_KEY="32\_character\_long\_master\_key"
 
-### 3\. Environment Variables
+4.  Run database migrations:
 
-## 
+bunx prisma migrate dev \--name init  
+bunx prisma generate
 
-Create a `.env` file in the root directory:
+5.  Run the bot:
 
-Code snippet
-
-    BOT_API_KEY=your_telegram_bot_token
-    DATABASE_URL="postgresql://user:password@localhost:5432/solxtrade"
-    REDIS_URL="redis://localhost:6379"
-    LOCAL_RPC_URL="http://127.0.0.1:8899"
-    ENCRYPTION_KEY="32_character_long_master_key_!!!"
-
-### 4\. Database Migration
-
-## Bash
-
-    bunx prisma migrate dev --name init
-    bunx prisma generate
-
-### 5\. Run the Bot
-
-## Bash
-
-    # For development with a local validator
-    bun index.ts
+bun index.ts
 
 * * *
 
-## 🧪 Testing on Localhost
+## Testing Locally
 
-## 
+# 
 
-1.  Start a local Solana validator: `solana-test-validator`
-    
-2.  Open the bot in Telegram and click **Generate Wallet**.
-    
-3.  Airdrop SOL to your bot's public key: `solana airdrop 10 <BOT_PUBKEY> --url localhost`
-    
-4.  Use the **Send SOL** flow to test the simulation and execution logic.
-    
+1.  Start a local Solana validator:
+
+solana-test-validator
+
+2.  Open the bot in Telegram and generate a wallet.
+3.  Airdrop SOL for testing:
+
+solana airdrop 10 <BOT\_PUBKEY> \--url localhost
+
+4.  Test sending SOL with the simulation and execution flow.
 
 * * *
 
-## 📄 License
+## License
 
-## 
+# 
 
 MIT
